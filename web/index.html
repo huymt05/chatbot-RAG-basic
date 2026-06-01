@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RAG Chatbot AWS</title>
+  <style>
+    :root {
+      --bg: #eef2f7;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --ink: #172033;
+      --muted: #667085;
+      --line: #d8dee8;
+      --accent: #1769e0;
+      --accent-2: #0f8b6f;
+      --danger: #b42318;
+      --shadow: 0 18px 44px rgba(28, 39, 64, 0.13);
+      --radius: 8px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      color: var(--ink);
+      background:
+        linear-gradient(135deg, rgba(23, 105, 224, 0.08), transparent 36%),
+        linear-gradient(315deg, rgba(15, 139, 111, 0.08), transparent 32%),
+        var(--bg);
+    }
+
+    button, textarea { font: inherit; }
+
+    .shell {
+      display: grid;
+      grid-template-columns: 300px minmax(0, 1fr);
+      gap: 18px;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .sidebar, .chat {
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid rgba(216, 222, 232, 0.9);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      min-height: calc(100vh - 40px);
+      padding: 18px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      border-radius: 8px;
+      color: #fff;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      font-weight: 800;
+    }
+
+    .brand-title { margin: 0; font-size: 18px; line-height: 1.2; }
+    .brand-subtitle { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+
+    .status-list { display: grid; gap: 10px; }
+
+    .status {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface-2);
+      font-size: 13px;
+    }
+
+    .status span:first-child { color: var(--muted); }
+    .status strong { text-align: right; font-weight: 700; }
+
+    .upload {
+      display: grid;
+      gap: 10px;
+      padding: 14px;
+      border: 1px dashed #aebbd0;
+      border-radius: 8px;
+      background: #fbfdff;
+    }
+
+    .upload.dragging {
+      border-color: var(--accent);
+      background: #f1f7ff;
+    }
+
+    .upload h2, .tips h2 {
+      margin: 0;
+      font-size: 14px;
+    }
+
+    .upload p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .file-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .file-button, .clear-file {
+      min-height: 36px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .file-button {
+      border: 1px solid rgba(23, 105, 224, 0.32);
+      color: var(--accent);
+      background: #f4f8ff;
+    }
+
+    .clear-file {
+      display: none;
+      border: 1px solid var(--line);
+      color: var(--muted);
+      background: #fff;
+    }
+
+    #fileInput { display: none; }
+
+    .file-state {
+      min-height: 18px;
+      color: var(--muted);
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+
+    .tips {
+      display: grid;
+      gap: 10px;
+      margin-top: auto;
+      padding-top: 18px;
+      border-top: 1px solid var(--line);
+    }
+
+    .quick-list { display: grid; gap: 8px; }
+
+    .quick {
+      width: 100%;
+      padding: 10px 11px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      color: var(--ink);
+      background: #fff;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .quick:hover {
+      border-color: rgba(23, 105, 224, 0.45);
+      background: #f4f8ff;
+    }
+
+    .chat {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      min-height: calc(100vh - 40px);
+      overflow: hidden;
+    }
+
+    .chat-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(248, 250, 252, 0.9);
+    }
+
+    .chat-header h1 { margin: 0; font-size: 20px; }
+    .chat-header p { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
+
+    .health {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex: 0 0 auto;
+      padding: 8px 10px;
+      border: 1px solid rgba(15, 139, 111, 0.28);
+      border-radius: 999px;
+      color: #06624d;
+      background: rgba(15, 139, 111, 0.09);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--accent-2);
+    }
+
+    .conversation {
+      min-height: 0;
+      overflow-y: auto;
+      padding: 22px 20px;
+      background:
+        linear-gradient(rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.8)),
+        repeating-linear-gradient(0deg, transparent, transparent 31px, rgba(23, 105, 224, 0.035) 32px);
+    }
+
+    .empty-state {
+      display: grid;
+      place-items: center;
+      min-height: 100%;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .empty-state-inner { max-width: 520px; }
+    .empty-state h2 { margin: 0 0 8px; color: var(--ink); font-size: 22px; }
+    .empty-state p { margin: 0; line-height: 1.6; }
+
+    .message { display: flex; margin-bottom: 16px; }
+    .message.user { justify-content: flex-end; }
+
+    .bubble {
+      max-width: min(760px, 86%);
+      padding: 13px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: #fff;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .message.user .bubble {
+      color: #fff;
+      border-color: transparent;
+      background: var(--accent);
+    }
+
+    .message.assistant .bubble {
+      box-shadow: 0 10px 24px rgba(28, 39, 64, 0.08);
+    }
+
+    .source-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .composer {
+      padding: 16px 20px 18px;
+      border-top: 1px solid var(--line);
+      background: #fff;
+    }
+
+    .error {
+      display: none;
+      margin-bottom: 10px;
+      padding: 10px 12px;
+      border: 1px solid rgba(180, 35, 24, 0.22);
+      border-radius: 8px;
+      color: var(--danger);
+      background: rgba(180, 35, 24, 0.07);
+    }
+
+    .composer-box {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: end;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 68px;
+      max-height: 180px;
+      padding: 12px 13px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      resize: vertical;
+      color: var(--ink);
+      background: #fff;
+      outline: none;
+    }
+
+    textarea:focus {
+      border-color: rgba(23, 105, 224, 0.72);
+      box-shadow: 0 0 0 3px rgba(23, 105, 224, 0.14);
+    }
+
+    .send {
+      min-width: 110px;
+      height: 44px;
+      padding: 0 16px;
+      border: 0;
+      border-radius: 8px;
+      color: #fff;
+      background: var(--accent);
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .send:hover { background: #1159c2; }
+    .send:disabled { background: #98a2b3; cursor: wait; }
+
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    @media (max-width: 860px) {
+      .shell { grid-template-columns: 1fr; padding: 12px; }
+      .sidebar { min-height: auto; }
+      .tips { margin-top: 0; }
+      .chat { min-height: 72vh; }
+    }
+
+    @media (max-width: 560px) {
+      .chat-header { align-items: flex-start; flex-direction: column; }
+      .composer-box { grid-template-columns: 1fr; }
+      .send { width: 100%; }
+      .bubble { max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Thong tin he thong">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">R</div>
+        <div>
+          <h1 class="brand-title">RAG Chatbot</h1>
+          <p class="brand-subtitle">AWS + DynamoDB + Gemini</p>
+        </div>
+      </div>
+
+      <div class="status-list">
+        <div class="status"><span>API</span><strong>HTTP Gateway</strong></div>
+        <div class="status"><span>Vector store</span><strong>DynamoDB</strong></div>
+        <div class="status"><span>Embedding</span><strong>Cohere v3</strong></div>
+        <div class="status"><span>Answer model</span><strong>Gemini 2.5 Flash</strong></div>
+      </div>
+
+      <section id="upload" class="upload">
+        <h2>Upload tài liệu tạm thời tại đây</h2>
+        <p>Kéo thả PDF, TXT hoặc MD vào đây để hỏi ngay. File này không được lưu vào DynamoDB.</p>
+        <div class="file-actions">
+          <label class="file-button" for="fileInput">Chon file</label>
+          <button id="clearFile" class="clear-file" type="button">Xoa</button>
+        </div>
+        <input id="fileInput" type="file" accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown">
+        <div id="fileState" class="file-state">Chưa có file đính kèm.</div>
+      </section>
+
+      <div class="tips">
+        <h2>âu hỏi mẫu</h2>
+        <div class="quick-list">
+          <button class="quick" type="button">Tài liệu này nói về nội dung gì?</button>
+          <button class="quick" type="button">Tóm tắt các ý chính trong tài liệu.</button>
+          <button class="quick" type="button">Trong tài liệu có nhắc đến công nghệ nào  ?</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="chat">
+      <header class="chat-header">
+        <div>
+          <h1>Hỏi đáp trên tài liệu</h1>
+          <p>Chatbot trả lời dựa trên knowledge base và file tạm thời nếu bạn đính kèm.</p>
+        </div>
+        <div class="health" aria-label="Trang thai san sang">
+          <span class="dot"></span>
+          San sang
+        </div>
+      </header>
+
+      <section id="conversation" class="conversation" aria-live="polite">
+        <div id="emptyState" class="empty-state">
+          <div class="empty-state-inner">
+            <h2>Bắt đầu bằng một câu hỏi về tài liệu</h2>
+            <p>Bạn có thể hỏi trên knowledge base đã ingest hoặc kéo thả PDF vào sidebar để hỏi nhanh.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="composer" aria-label="Nhap cau hoi">
+        <div id="error" class="error"></div>
+        <div class="composer-box">
+          <textarea id="question" placeholder="Nhap cau hoi..." rows="3"></textarea>
+          <button id="send" class="send" type="button">Gui</button>
+        </div>
+        <div class="meta">
+          <span>Enter để gửi, Shift + Enter để xuống dòng</span>
+          <span id="timer">Chưa gửi request</span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs" type="module"></script>
+  <script type="module">
+    import * as pdfjsLib from "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs";
+
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs";
+
+    const API_URL = "https://xodommh0hh.execute-api.ap-southeast-1.amazonaws.com/chat";
+    const MAX_UPLOAD_CHARS = 12000;
+
+    const conversationEl = document.getElementById("conversation");
+    const emptyStateEl = document.getElementById("emptyState");
+    const questionEl = document.getElementById("question");
+    const sendEl = document.getElementById("send");
+    const errorEl = document.getElementById("error");
+    const timerEl = document.getElementById("timer");
+    const quickButtons = document.querySelectorAll(".quick");
+    const uploadEl = document.getElementById("upload");
+    const fileInputEl = document.getElementById("fileInput");
+    const fileStateEl = document.getElementById("fileState");
+    const clearFileEl = document.getElementById("clearFile");
+
+    let uploadedText = "";
+    let uploadedSource = "";
+
+    quickButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        questionEl.value = button.textContent;
+        questionEl.focus();
+      });
+    });
+
+    fileInputEl.addEventListener("change", async () => {
+      if (fileInputEl.files[0]) {
+        await loadFile(fileInputEl.files[0]);
+      }
+    });
+
+    clearFileEl.addEventListener("click", clearUploadedFile);
+
+    ["dragenter", "dragover"].forEach((eventName) => {
+      uploadEl.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        uploadEl.classList.add("dragging");
+      });
+    });
+
+    ["dragleave", "drop"].forEach((eventName) => {
+      uploadEl.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        uploadEl.classList.remove("dragging");
+      });
+    });
+
+    uploadEl.addEventListener("drop", async (event) => {
+      const file = event.dataTransfer.files[0];
+      if (file) {
+        await loadFile(file);
+      }
+    });
+
+    questionEl.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        sendQuestion();
+      }
+    });
+
+    sendEl.addEventListener("click", sendQuestion);
+
+    async function loadFile(file) {
+      clearError();
+      fileStateEl.textContent = `Dang doc ${file.name}...`;
+
+      try {
+        const extension = file.name.split(".").pop().toLowerCase();
+        let text = "";
+
+        if (extension === "pdf" || file.type === "application/pdf") {
+          text = await extractPdfText(file);
+        } else if (["txt", "md"].includes(extension) || file.type.startsWith("text/")) {
+          text = await file.text();
+        } else {
+          throw new Error("Chi ho tro PDF, TXT hoac MD.");
+        }
+
+        text = normalizeText(text);
+        if (!text) {
+          throw new Error("Khong doc duoc text tu file nay. Neu PDF la file scan, can OCR truoc.");
+        }
+
+        uploadedText = text.slice(0, MAX_UPLOAD_CHARS);
+        uploadedSource = file.name;
+        clearFileEl.style.display = "inline-block";
+
+        const truncated = text.length > uploadedText.length ? " (da cat ngan)" : "";
+        fileStateEl.textContent = `${file.name} - ${uploadedText.length.toLocaleString()} ky tu${truncated}`;
+      } catch (error) {
+        clearUploadedFile();
+        showError(error.message);
+      }
+    }
+
+    async function extractPdfText(file) {
+      const buffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+      const pages = [];
+
+      for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+        const page = await pdf.getPage(pageNumber);
+        const content = await page.getTextContent();
+        const text = content.items.map((item) => item.str).join(" ");
+
+        if (text.trim()) {
+          pages.push(`[Page ${pageNumber}]\n${text}`);
+        }
+      }
+
+      return pages.join("\n\n");
+    }
+
+    function normalizeText(text) {
+      return text
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .join("\n");
+    }
+
+    function clearUploadedFile() {
+      uploadedText = "";
+      uploadedSource = "";
+      fileInputEl.value = "";
+      clearFileEl.style.display = "none";
+      fileStateEl.textContent = "Chua co file dinh kem.";
+    }
+
+    async function sendQuestion() {
+      const question = questionEl.value.trim();
+
+      if (!question) {
+        showError("Vui lòng nhập câu hỏi.");
+        return;
+      }
+
+      setLoading(true);
+      clearError();
+      appendMessage("user", question);
+      questionEl.value = "";
+
+      const startedAt = performance.now();
+
+      try {
+        const response = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            question,
+            uploadedText,
+            uploadedSource
+          })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || data.error || "Request failed");
+        }
+
+        appendMessage("assistant", data.answer || "", data.sources || []);
+        const elapsed = Math.round(performance.now() - startedAt);
+        timerEl.textContent = `Phản hồi trong ${elapsed} ms`;
+      } catch (error) {
+        showError(error.message);
+        appendMessage("assistant", "Không thể lấy câu trả lời. Kiểm tra API key, quota hoặc CloudWatch Logs.");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function appendMessage(role, text, sources = []) {
+      if (emptyStateEl) {
+        emptyStateEl.remove();
+      }
+
+      const message = document.createElement("article");
+      message.className = `message ${role}`;
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      bubble.textContent = text;
+
+      if (sources.length > 0) {
+        const sourceBox = document.createElement("div");
+        sourceBox.className = "source-row";
+
+        const sourceText = document.createElement("span");
+        sourceText.textContent = sources
+          .map((source, index) => `[${index + 1}] ${source.source || "unknown"}`)
+          .join("  ");
+
+        const scoreText = document.createElement("span");
+        scoreText.textContent = sources
+          .map((source) => Number(source.score || 0).toFixed(3))
+          .join(" / ");
+
+        sourceBox.append(sourceText, scoreText);
+        bubble.appendChild(sourceBox);
+      }
+
+      message.appendChild(bubble);
+      conversationEl.appendChild(message);
+      conversationEl.scrollTop = conversationEl.scrollHeight;
+    }
+
+    function setLoading(isLoading) {
+      sendEl.disabled = isLoading;
+      sendEl.textContent = isLoading ? "Đang gửi" : "ửi";
+      timerEl.textContent = isLoading ? "Đang xử lý..." : timerEl.textContent;
+    }
+
+    function showError(message) {
+      errorEl.textContent = message;
+      errorEl.style.display = "block";
+    }
+
+    function clearError() {
+      errorEl.textContent = "";
+      errorEl.style.display = "none";
+    }
+  </script>
+</body>
+</html>

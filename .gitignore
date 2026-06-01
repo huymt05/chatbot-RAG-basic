@@ -1,0 +1,35 @@
+# Terraform local state and plans
+terraform/.terraform/
+terraform/.terraform.lock.hcl
+terraform/terraform.tfstate
+terraform/terraform.tfstate.*
+terraform/*.tfplan
+terraform/crash.log
+terraform/crash.*.log
+
+# Local Terraform variables may contain email, API keys, or account-specific config
+terraform/terraform.tfvars
+terraform/*.auto.tfvars
+
+# Build artifacts
+terraform/lambda.zip
+*.zip
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Local test outputs
+response.json
+
+# Local/private documents
+docs/
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
